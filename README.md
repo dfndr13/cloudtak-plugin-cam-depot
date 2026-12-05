@@ -118,7 +118,11 @@ Minimum CloudTAK v14.4.0, no upper limit.
 
 **Tested**
 - Clean CloudTAK v14.4.0 and v14.9.0 with `install.sh`: picture patch applies; plugin step, app lint, vue-tsc and vite build (Cam Depot in the bundle), API OXLint and tsc pass.
-- `npm run bundle` builds `release/cam-depot-<version>.tar.gz` (manifest.json + index.js, 48 KiB).
+- `npm run bundle` builds `release/cam-depot-<version>.tar.gz` (manifest.json + index.js).
+
+**Upgrade notes**
+- Web: nothing special (re-run `install.sh` and rebuild as usual).
+- Phone apps: upload `cam-depot-1.2.0.tar.gz` from this release (see Phone apps above).
 
 ### v1.1.3
 
