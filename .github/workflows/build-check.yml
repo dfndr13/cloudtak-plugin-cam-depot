@@ -45,6 +45,21 @@ jobs:
           echo "Checking: $list"
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Build the phone-app bundle
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --loglevel=error
+          npm run bundle
+          tar -tzf release/cam-depot-*.tar.gz | sort | tr '\n' ' ' | grep -qx 'index.js manifest.json '
+
   check:
     needs: versions
     runs-on: ubuntu-latest
