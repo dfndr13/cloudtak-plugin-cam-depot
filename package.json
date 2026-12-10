@@ -1,12 +1,21 @@
 {
   "name": "cloudtak-plugin-cam-depot",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "AGPL-3.0",
   "private": true,
   "type": "module",
   "description": "Cam Depot for CloudTAK. Installed with install.sh; this file only carries the version shown in the TAK Portal CloudTAK Marketplace and is not installed (keep it, and plugin/package.json, equal to plugin/version.ts).",
   "cloudtak": {
     "minVersion": "14.4.0"
+  },
+  "cloudtakMarketplace": {
+    "touches": [
+      "app/src/components/CloudTAK/util/FloatingVideo.vue",
+      ".dockerignore",
+      "app/.gitignore",
+      "api/test/fixtures/get_schema.json"
+    ],
+    "revert": "install.sh --revert"
   },
   "cloudtakBundle": {
     "name": "cam-depot",

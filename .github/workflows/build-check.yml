@@ -122,6 +122,24 @@ jobs:
         working-directory: cloudtak/api
         run: npx tsc --noEmit -p .
 
+      - name: Undo and uninstall leave CloudTAK clean (--revert, --remove)
+        run: |
+          set -euo pipefail
+          # npm install and the builds above dirty the lock files and add build output;
+          # put CloudTAK's own copies back so only the installer's changes are checked
+          git -C cloudtak checkout -- app/package-lock.json api/package-lock.json 2>/dev/null || true
+          bash camdepot/install.sh --with-test-fixture "$PWD/cloudtak"
+          bash camdepot/install.sh --revert "$PWD/cloudtak"
+          dirty=$(git -C cloudtak status --short --untracked-files=no)
+          if [ -n "$dirty" ]; then echo "--revert left changes:"; echo "$dirty"; exit 1; fi
+          test -f cloudtak/api/stateless/routes/plugin-cam-depot.ts
+          bash camdepot/install.sh "$PWD/cloudtak"
+          bash camdepot/install.sh --remove "$PWD/cloudtak"
+          dirty=$(git -C cloudtak status --short --untracked-files=no)
+          if [ -n "$dirty" ]; then echo "--remove left changes:"; echo "$dirty"; exit 1; fi
+          test ! -e cloudtak/app/plugins/cam-depot
+          test ! -e cloudtak/api/stateless/routes/plugin-cam-depot.ts
+
       - name: Open an issue (daily run only)
         if: failure() && github.event_name == 'schedule'
         env:
