@@ -129,6 +129,19 @@ In the apps, video opens in CloudTAK's own video pane as on the web. The apps' v
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
 
+### v1.2.2
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**Fixed**
+- Installing on CloudTAK v14.15.0 and later failed CloudTAK's app type check (`vue-tsc`): the menu frame copy (`plugin/lib/vendor/MenuTemplate.vue`) read the back history through `router.options.history.state`, which newer CloudTAK no longer types. It now reads `window.history.state?.back`, as CloudTAK's own menu frame does ([#3](https://github.com/dfndr13/cloudtak-plugin-cam-depot/issues/3)).
+
+**Tested**
+- Clean CloudTAK v14.4.0 and v14.17.0: install, picture patch, plugin step, app lint, app type check, app build with Cam Depot in the bundle, API lint, API type check, `--revert` and `--remove` leave the checkout clean.
+
+**Upgrade notes**
+- Phone apps: nothing changed in the plugin itself apart from the menu fix and the version number; this release carries `cam-depot-1.2.2.tar.gz`.
+
 ### v1.2.1
 
 Minimum CloudTAK v14.4.0, no upper limit.
