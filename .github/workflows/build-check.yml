@@ -120,7 +120,10 @@ jobs:
 
       - name: API type check (tsc)
         working-directory: cloudtak/api
-        run: npx tsc --noEmit -p .
+        run: npx tsc -p .
+
+      - name: Routes load on newer CloudTAK and ask for a login
+        run: node camdepot/scripts/routes.mjs cloudtak/api
 
       - name: Undo and uninstall leave CloudTAK clean (--revert, --remove)
         run: |
