@@ -1,6 +1,6 @@
 # Build check: install Cam Depot into a clean CloudTAK with its own install.sh (the way
-# the TAK Portal CloudTAK Marketplace does), make sure the picture patch to CloudTAK's
-# video pane applied, and run the same gates CloudTAK's own image build runs
+# the TAK Portal CloudTAK Marketplace does), make sure CloudTAK's video pane was left
+# unchanged, and run the same gates CloudTAK's own image build runs
 # (Dockerfile): bin/plugin.ts, app lint + vue-tsc + vite build, api OXLint + tsc.
 #
 # Runs on every push and pull request, daily, and by hand. Checked against the
@@ -86,8 +86,23 @@ jobs:
           bash camdepot/install.sh "$PWD/cloudtak"
           git -C cloudtak status --short
 
-      - name: Picture patch applied (play button shows pictures)
-        run: grep -q 'isImageLink' cloudtak/app/src/components/CloudTAK/util/FloatingVideo.vue
+      - name: CloudTAK video pane left unchanged
+        run: git -C cloudtak diff --exit-code -- app/src/components/CloudTAK/util/FloatingVideo.vue
+
+      - name: Upgrade takes out the old picture change and keeps your own edits
+        run: |
+          set -euo pipefail
+          f=app/src/components/CloudTAK/util/FloatingVideo.vue
+          if git -C cloudtak apply --check "$PWD/camdepot/patches/floating-video-stills.patch"; then
+            git -C cloudtak apply "$PWD/camdepot/patches/floating-video-stills.patch"
+            echo '<!-- own edit -->' >> "cloudtak/$f"
+            bash camdepot/install.sh "$PWD/cloudtak"
+            if grep -q isImageLink "cloudtak/$f"; then echo "old change still there"; exit 1; fi
+            grep -qx '<!-- own edit -->' "cloudtak/$f"
+            git -C cloudtak checkout -- "$f"
+          else
+            echo "The old patch does not fit this CloudTAK version: nothing to upgrade from."
+          fi
 
       - name: npm install (api, app)
         run: |
@@ -157,7 +172,7 @@ jobs:
             echo "Issue already open for $CT."
             exit 0
           fi
-          gh issue create --title "$title" --body "Cam Depot installed with install.sh into a clean CloudTAK **$CT** failed: the picture patch did not apply, or one of CloudTAK's build gates failed.
+          gh issue create --title "$title" --body "Cam Depot installed with install.sh into a clean CloudTAK **$CT** failed: the installer changed CloudTAK's video pane, or one of CloudTAK's build gates failed.
 
           Run: $RUN_URL
 

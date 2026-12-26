@@ -10,8 +10,8 @@
 # Install (each step is skipped if already done, so it is safe to re-run):
 #   1. copies plugin/ (and this README) to app/plugins/cam-depot
 #   2. copies the server route to api/stateless/routes/plugin-cam-depot.ts
-#   3. applies the video pane change that lets pictures open in CloudTAK's
-#      video pane (patches/floating-video-stills.patch)
+#   3. removes the old picture change to CloudTAK's video pane, if an older
+#      Cam Depot applied it (pictures now open in Cam Depot's own pane)
 #   4. adds the .dockerignore / app/.gitignore exceptions for the plugin folder
 #   5. only with --with-test-fixture: adds the plugin's routes to
 #      api/test/fixtures/get_schema.json (needed only to run CloudTAK's API
@@ -60,7 +60,8 @@ fi
 
 say() { printf '  %-28s %s\n' "$1" "$2"; }
 
-PATCH="$HERE/patches/floating-video-stills.patch"
+# Only used to undo what older versions did (drop_old_picture_patch)
+OLD_PATCH="$HERE/patches/floating-video-stills.patch"
 VIDEO_REL="app/src/components/CloudTAK/util/FloatingVideo.vue"
 VIDEO="$CT/$VIDEO_REL"
 FIXTURE_REL="api/test/fixtures/get_schema.json"
@@ -138,23 +139,34 @@ drop_line() {
     rm -f "$tmp"
 }
 
+# Older Cam Depot versions patched CloudTAK's video pane for pictures. Reverse
+# only that patch, so any other change to the file is kept. A picture change that
+# is committed in the checkout (a fork) is not ours to undo.
+# Returns 0 = undone, 1 = nothing to undo, 2 = cannot be undone cleanly (file kept).
+drop_old_picture_patch() {
+    [ -f "$VIDEO" ] || return 1
+    (cd "$CT" && git ls-files --error-unmatch "$VIDEO_REL" >/dev/null 2>&1) || return 1
+    (cd "$CT" && git diff -U0 -- "$VIDEO_REL" | grep '^+.*isImageLink' >/dev/null) || return 1
+    (cd "$CT" && git apply -R --check "$OLD_PATCH" 2>/dev/null) || return 2
+    (cd "$CT" && git apply -R "$OLD_PATCH")
+}
+
 undo_core() {
-    # 3. Video pane change for pictures
-    if [ -f "$VIDEO" ] && grep -q "isImageLink" "$VIDEO"; then
-        if (cd "$CT" && git apply -R --check "$PATCH" 2>/dev/null); then
-            (cd "$CT" && git apply -R "$PATCH")
-            say "video pane (pictures)" "change undone"
-        else
+    # 3. Old picture change to the video pane (older Cam Depot versions)
+    local rc=0
+    drop_old_picture_patch || rc=$?
+    case "$rc" in
+        0) say "video pane (pictures)" "old change undone" ;;
+        1) say "video pane (pictures)" "nothing to undo" ;;
+        *)
             say "video pane (pictures)" "NOT UNDONE"
             # The TAK Portal CloudTAK Marketplace reads this line and restores
             # the file from CloudTAK's git checkout.
             echo "could not cleanly reverse $VIDEO_REL" >&2
             echo "    The file changed since the patch was applied. To put back" >&2
             echo "    CloudTAK's own copy: git -C $CT checkout -- $VIDEO_REL" >&2
-        fi
-    else
-        say "video pane (pictures)" "nothing to undo"
-    fi
+            ;;
+    esac
 
     # 4. Ignore-file exceptions
     if drop_line "$CT/.dockerignore" '!app/plugins/cam-depot'; then
@@ -218,18 +230,20 @@ else
     say "server route" "copied"
 fi
 
-# 3. Video pane change for pictures
-if grep -q "isImageLink" "$VIDEO"; then
-    say "video pane (pictures)" "already supports pictures"
-elif (cd "$CT" && git apply --check "$PATCH" 2>/dev/null); then
-    (cd "$CT" && git apply "$PATCH")
-    say "video pane (pictures)" "patched"
-else
-    say "video pane (pictures)" "NOT PATCHED"
-    echo "    The patch does not apply to this CloudTAK version. Live video will" >&2
-    echo "    work, but picture-only cameras won't open. Apply" >&2
-    echo "    patches/floating-video-stills.patch by hand." >&2
-fi
+# 3. Old picture change to the video pane (older Cam Depot versions applied it)
+rc=0
+drop_old_picture_patch || rc=$?
+case "$rc" in
+    0) say "video pane (pictures)" "old change removed" ;;
+    1) say "video pane (pictures)" "not needed" ;;
+    *)
+        say "video pane (pictures)" "old change kept"
+        echo "    $VIDEO_REL has other changes, so Cam Depot's old" >&2
+        echo "    picture change could not be taken out. Pictures work either way. To put" >&2
+        echo "    back CloudTAK's own copy (this drops your changes to that file):" >&2
+        echo "    git -C $CT checkout -- $VIDEO_REL" >&2
+        ;;
+esac
 
 # 4. Ignore-file exceptions (CloudTAK leaves app/plugins/* out of the image)
 if [ -f "$CT/.dockerignore" ] && grep -q '^app/plugins/\*' "$CT/.dockerignore"; then
